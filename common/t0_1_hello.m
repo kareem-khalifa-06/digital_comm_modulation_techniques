@@ -1,3 +1,3 @@
 clc; clear;
-N= 7 ;
+N =8 ;
 fprintf("N Bits = %d",N);
