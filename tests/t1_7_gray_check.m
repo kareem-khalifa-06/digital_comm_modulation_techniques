@@ -1,5 +1,5 @@
 clc; clear; close all;
-addpath('common');
+addpath('../common');
 
 % Generate all 8 constellation points by passing each sector's bit triple
 % through psk8_mapper and verifying angle, round-trip demapping, and Gray distance.
