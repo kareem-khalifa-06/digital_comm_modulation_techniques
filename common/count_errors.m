@@ -1,7 +1,10 @@
-function [nErr, BER] = count_errors(txBits,rxBits)
-if (length(txBits)~=length(rxBits)) 
-    error('Length Mismatch')
+function [nErr, ber] = count_errors(txBits, rxBits)
+% COUNT_ERRORS Computes the number of bit errors and Bit Error Rate (BER).
+
+if length(txBits) ~= length(rxBits)
+    error('Length mismatch');
 end
-nErr=sum(rxBits~=txBits) 
-BER = nErr/length(rxBits)
+
+nErr = sum(txBits ~= rxBits);
+ber = nErr / length(txBits);
 end
