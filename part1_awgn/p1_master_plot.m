@@ -9,11 +9,11 @@ tic
 % 1) Total run time:
 %    - 16-QAM and 8-PSK finish all 11 points in 1 batch each (22 batches total).
 %    - BPSK and QPSK need 1 batch for 0..7 dB (16 batches), 1 batch at 8 dB
-%      (Pb ≈ 1.91e-4 -> ~229 errors), ~3 batches at 9 dB (Pb ≈ 3.36e-5 -> ~40
-%      errors/batch -> 3 batches = 3.6e6 bits), and ~22 batches at 10 dB
-%      (Pb ≈ 3.87e-6 -> ~4.6 errors/batch -> 22 batches = 2.64e7 bits).
-%    - Total across all 4 schemes ≈ 22 + 16 + 2*(1 + 3 + 22) = 90 batches.
-%      At ~0.11 s per 1.2e6-bit batch, total run time will be roughly 10-15 seconds.
+%      (Pb ≈ 1.91e-4 -> ~229 errors), 3 batches at 9 dB (Pb ≈ 3.36e-5 -> ~40
+%      errors/batch -> 3.6e6 bits), and ~21-22 batches at 10 dB
+%      (Pb ≈ 3.87e-6 -> ~4.6 errors/batch -> ~2.52e7-2.64e7 bits).
+%    - Total across all 4 schemes ≈ 88-90 batches. At ~0.055 s per 1.2e6-bit
+%      batch, total run time is roughly 5-6 seconds.
 %
 % 2) At which Eb/N0 BPSK first needs more than one batch:
 %    - At 8 dB, Pb ≈ 1.91e-4 gives ~229 errors in 1.2e6 bits (>= 100).
@@ -21,9 +21,10 @@ tic
 %      is the first point requiring multiple batches (3 batches = 3.6e6 bits).
 %
 % 3) Whether any 8-PSK or 16-QAM point hits the 3e7 bit cap:
-%    - No. At 10 dB (the highest SNR swept), 8-PSK has Pb ≈ 7.9e-4 (~950 errors
-%      in 1 batch) and 16-QAM has Pb ≈ 1.54e-3 (~1,850 errors in 1 batch), so
-%      both satisfy nErrTot >= 100 on their very first batch at every SNR.
+%    - No. At 10 dB (Eb/N0 = 10), 8-PSK has Pb ≈ (2/3)*Q(sqrt(60)*sin(pi/8))
+%      = (2/3)*Q(2.964) ≈ 1.01e-3 (~1,210 errors in 1 batch), and 16-QAM has
+%      Pb ≈ (3/4)*Q(sqrt(8)) = (3/4)*Q(2.828) ≈ 1.75e-3 (~2,100 errors in
+%      1 batch), so both exceed 100 errors on their first batch at every SNR.
 % =========================================================================
 
 Eb = 1;
@@ -46,27 +47,27 @@ for s = 1:numSchemes
     scheme = schemes{s};
     for k = 1:numPts
         EbNo_dB = EbNo_dB_vec(k);
-
+        
         nErrTot = 0;
         nBitsTot = 0;
-
+        
         while nErrTot < 100 && nBitsTot < maxBits
             bits = randi([0 1], 1, Nb);
             x = map_bits(bits, scheme, Eb);
             y = add_awgn(x, Eb, EbNo_dB);
             rxBits = demap_symbols(y, scheme, Eb);
-
+            
             [nErr, ~] = count_errors(bits, rxBits);
             nErrTot = nErrTot + nErr;
             nBitsTot = nBitsTot + Nb;
         end
-
+        
         nErr_mat(s, k) = nErrTot;
         nBits_mat(s, k) = nBitsTot;
         ber_sim(s, k) = nErrTot / nBitsTot;
-
+        
         fprintf('%-6s |    %4.1f    | %9d | %10d | %.4e\n', ...
-            upper(scheme), EbNo_dB, nErrTot, nBitsTot, ber_sim(s, k));
+                upper(scheme), EbNo_dB, nErrTot, nBitsTot, ber_sim(s, k));
     end
     fprintf('------------------------------------------------------------\n');
 end
@@ -92,15 +93,17 @@ legendEntries = {
     'QPSK Sim',   'QPSK Theory: Q(\surd(2E_b/N_0))', ...
     '8-PSK Sim',  '8-PSK Approx: (2/3)Q(\surd(6E_b/N_0)sin(\pi/8))', ...
     '16-QAM Sim', '16-QAM Approx: (3/4)Q(\surd(0.8E_b/N_0))'
-    };
+};
 
 figure(1);
-hold on;
 for s = 1:numSchemes
     semilogy(EbNo_dB_vec, ber_sim(s, :), markers{s}, ...
-        'Color', colors(s, :), 'LineWidth', 1.5, 'MarkerSize', 7);
+             'Color', colors(s, :), 'LineWidth', 1.5, 'MarkerSize', 7);
+    if s == 1
+        hold on;
+    end
     semilogy(EbNo_dB_fine, ber_theory(s, :), '-', ...
-        'Color', colors(s, :), 'LineWidth', 1.5);
+             'Color', colors(s, :), 'LineWidth', 1.5);
 end
 
 grid on;
@@ -116,16 +119,20 @@ toc
 % =========================================================================
 % Comments on the Results:
 % 1) Ranking at BER = 1e-3 (best/leftmost to worst/rightmost): BPSK and QPSK tie
-%    at ~6.79 dB, followed by 8-PSK at ~10.17 dB (+3.38 dB penalty), and 16-QAM
-%    at ~10.52 dB (+3.73 dB penalty relative to BPSK/QPSK, and +0.35 dB above 8-PSK).
+%    at ~6.79 dB, followed by 8-PSK at ~10.0 dB (+3.2 dB penalty), and 16-QAM
+%    at ~10.52 dB (+3.73 dB penalty relative to BPSK/QPSK). The approximation's
+%    prefactor (2/3 vs 1) shifts the 8-PSK curve slightly left at finite SNR, so
+%    the gap to QPSK is ~3.2 dB at BER = 1e-3 and only reaches its asymptotic
+%    3.57 dB value as BER -> 0.
 % 2) QPSK achieves the exact same BER as BPSK at a given Eb/N0 because QPSK splits
 %    symbol energy equally across two orthogonal I and Q channels (Eb per axis),
 %    each seeing independent AWGN of variance N0/2 identical to standalone BPSK.
-% 3) Packing more bits per symbol (k = 1 -> 2 -> 3 -> 4) increases spectral
-%    efficiency (bits/s/Hz) without requiring extra bandwidth, but packs constellation
-%    points closer together for fixed Eb, costing extra transmit power (higher Eb/N0)
-%    to maintain the same BER (except moving from k=1 to k=2, which gains an orthogonal
-%    dimension for free).
+% 3) Packing more bits per symbol (k = 1 -> 2 -> 3 -> 4) increases throughput
+%    without requiring extra bandwidth at a fixed symbol rate (or equivalently,
+%    reduces the required bandwidth at a fixed bit rate), at the cost of packing
+%    constellation points closer together and requiring higher Eb/N0 to hold the
+%    same BER (except moving from k = 1 to k = 2, which gains an orthogonal axis
+%    for free).
 % 4) The 8-PSK and 16-QAM approximations match simulation tightly at high SNR (>= 8 dB)
 %    where nearest-neighbour single-bit errors dominate, but slightly undercount BER
 %    at low SNR (e.g., 0 dB) because non-adjacent symbol crossings and multi-bit

@@ -13,7 +13,5 @@ switch lower(char(scheme))
         bits = psk8_demapper(y);
     case 'qam16'
         bits = qam16_demapper(y, Es);
-    otherwise
-        error('Unknown modulation scheme: %s', char(scheme))
 end
 end
