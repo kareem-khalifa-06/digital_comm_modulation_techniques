@@ -2,6 +2,10 @@ function [bits] = qam16_demapper(symbols, Es)
 % QAM16_DEMAPPER Hard-decision Gray-coded 16-QAM demapper.
 %   Slices I and Q at thresholds -2a, 0, +2a where a = sqrt(Es / 10).
 
+if nargin < 2
+    error('qam16_demapper requires Es as a second input argument');
+end
+
 if Es <= 0
     error('Invalid symbol energy');
 end
