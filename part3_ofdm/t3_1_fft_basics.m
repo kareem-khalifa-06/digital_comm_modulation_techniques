@@ -1,5 +1,5 @@
 clc; clear; close all;
-addpath('../common');
+addpath(fullfile(fileparts(mfilename('fullpath')), '..', 'common'));
 rng(1);
 
 % =========================================================================
@@ -29,6 +29,12 @@ rng(1);
 %        E[|W[k]|^2] = sum_{n=0}^{N-1} E[|w[n]|^2] * |exp(-j*2*pi*k*n/N)|^2
 %                    = N * 1 = 256.
 %    Thus mean(abs(fft(w)).^2) ≈ 256 (an exact factor of N increase).
+%
+% 5) Per-bin whiteness check across M_trials = 2000 realizations:
+%    Each of the 256 bins has E[|W(k)|^2] = 256, and because |W(k)|^2 is
+%    exponentially distributed (std = mean = 256), the sample mean over
+%    M = 2000 trials has relative std = 1/sqrt(2000) ≈ 2.24%, giving an
+%    expected relative spread (max - min)/256 across 256 bins of ~12%.
 % =========================================================================
 
 N = 256;
@@ -73,17 +79,21 @@ fprintf('3) Single subcarrier k = %d (MATLAB index %d):\n', k_sub, k_sub + 1);
 fprintf('   max(|ifft(X_single) - exp(j*2*pi*k*n/N)/N|) = %.4e\n\n', singleSubErr);
 
 % -------------------------------------------------------------------------
-% Check 4: Noise power scaling from time domain to frequency domain
+% Check 4 & 5: Noise power scaling & per-bin whiteness check
 % -------------------------------------------------------------------------
-% Average over M = 2000 realizations for tight statistical precision
 M_trials = 2000;
 w = sqrt(0.5) * (randn(M_trials, N) + 1j * randn(M_trials, N));  % E[|w|^2] = 1
 W = fft(w, [], 2);                                                % FFT along rows
 
 pwr_w = mean(abs(w(:)).^2);
 pwr_W = mean(abs(W(:)).^2);
+bin_pwr = mean(abs(W).^2, 1);
 
 fprintf('4) Noise scaling (E[|w|^2] = 1 -> W = fft(w)):\n');
 fprintf('   Time-domain mean(|w|^2)      = %.4f  (Predicted: 1.0000)\n', pwr_w);
-fprintf('   Freq-domain mean(|fft(w)|^2) = %.4f  (Predicted: %d.0000, ratio = %.4f)\n', ...
+fprintf('   Freq-domain mean(|fft(w)|^2) = %.4f  (Predicted: %d.0000, ratio = %.4f)\n\n', ...
         pwr_W, N, pwr_W / pwr_w);
+
+fprintf('5) Per-bin whiteness check (256 bins, M = %d trials):\n', M_trials);
+fprintf('   min(bin_pwr) = %.2f | max(bin_pwr) = %.2f | relative spread (max-min)/256 = %.2f%%\n', ...
+        min(bin_pwr), max(bin_pwr), 100 * (max(bin_pwr) - min(bin_pwr)) / N);
