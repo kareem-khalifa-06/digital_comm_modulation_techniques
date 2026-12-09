@@ -1,5 +1,5 @@
 clc; clear; close all;
-addpath(fullfile('../common'));
+addpath('../common');
 rng(1);
 tic
 
