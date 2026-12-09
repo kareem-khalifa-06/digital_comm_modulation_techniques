@@ -55,7 +55,7 @@ title('Rayleigh Channel Envelope |h| vs. Theoretical PDF f(r) = 2r e^{-r^2}');
 legend('Simulated |h|', 'Theory: 2r e^{-r^2}', 'Location', 'northeast');
 
 subplot(2, 1, 2);
-histogram(ang, 100, 'Normalization', 'pdf'); hold on;
+histogram(ang, 100, 'Normalization', 'pdf', 'BinLimits', [-pi pi]); hold on;
 yline(1 / (2 * pi), 'r-', 'LineWidth', 2);
 grid on;
 xlim([-pi, pi]);
