@@ -37,11 +37,13 @@ tic
 %    - 16-QAM: Pb ≈ 0.46875 / 1000 = 4.69e-4 -> ~562 errors/batch -> 1 batch.
 %    All three schemes finish the 30 dB point on their very first batch!
 %
-% 4) Does the 16-QAM approximation fit at low SNR (e.g., 0 dB)?
-%    No — it slightly undercounts the simulated BER at 0 dB (just as in AWGN),
-%    because fading visits deep fades where instantaneous SNR x*gamma << 1, and
-%    the high-SNR nearest-neighbour approximation ignores multi-bit errors and
-%    non-adjacent symbol crossings at low instantaneous SNR.
+% 4) Does the 16-QAM approximation fit at high SNR?
+%    No — unlike AWGN, the simulation sits systematically ~6% above the
+%    nearest-neighbour approximation across the entire SNR range (from ~13%
+%    at 0 dB down to a limiting asymptote of 1 + 41/675 ≈ 1.061 at high SNR),
+%    because Rayleigh averaging turns every higher-distance Q(k*sqrt(0.8*x*gamma))
+%    term into an algebraic 1/(k^2 * gamma) tail that never vanishes relative to
+%    the k = 1 leading term.
 % =========================================================================
 
 Eb = 1;
