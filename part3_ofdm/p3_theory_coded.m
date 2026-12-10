@@ -3,6 +3,9 @@ function [ber_flat_soft, ber_flat_hard, ber_fs_hard, ber_fs_soft] = p3_theory_co
 %                 over flat and frequency-selective Rayleigh OFDM channels.
 %   [ber_flat_soft, ber_flat_hard, ber_fs_hard, ber_fs_soft] = p3_theory_coded(EbNo_dB_vec, scheme)
 %
+%   Can also be executed directly with no arguments (clicking Run in MATLAB)
+%   to print the BPSK theoretical BER table over 0:2:16 dB.
+%
 %   Note on 16-QAM:
 %       Uses the exact 3-term Gray-coded 16-QAM conditional BER
 %       p(x) = (3/4)*Q(u) + (1/2)*Q(3u) - (1/4)*Q(5u) with u = sqrt(0.8*x*gc),
@@ -10,6 +13,11 @@ function [ber_flat_soft, ber_flat_hard, ber_fs_hard, ber_fs_soft] = p3_theory_co
 %       approximation which saturates at 0.375). For FS hard majority, B(p_bar)
 %       treats all 5 copies as having equal average raw BER p_bar.
 
+addpath(fullfile(fileparts(mfilename('fullpath')), '..', 'common'));
+
+if nargin < 1 || isempty(EbNo_dB_vec)
+    EbNo_dB_vec = 0:2:16;
+end
 if nargin < 2 || isempty(scheme)
     scheme = 'bpsk';
 end
@@ -55,6 +63,16 @@ for idx = 1:numPts
             
         otherwise
             error('Unsupported scheme: %s', char(scheme));
+    end
+end
+
+if nargout == 0
+    fprintf('=== %s Rate-1/5 Repetition Theory ===\n', upper(char(scheme)));
+    fprintf('Eb/N0 | Flat Soft   | Flat Hard   | FS Hard     | FS Soft MRC\n');
+    fprintf('--------------------------------------------------------------\n');
+    for k = 1:numPts
+        fprintf(' %4.1f | %.4e  | %.4e  | %.4e  | %.4e\n', ...
+                EbNo_dB_vec(k), ber_flat_soft(k), ber_flat_hard(k), ber_fs_hard(k), ber_fs_soft(k));
     end
 end
 end
