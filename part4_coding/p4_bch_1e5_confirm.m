@@ -2,28 +2,13 @@ clc; clear; close all;
 addpath(fullfile(fileparts(mfilename('fullpath')), '..', 'common'));
 rng(1);
 
-% =========================================================================
-% Predictions Before Running (F5 Confirmation Points near BER = 1e-5):
-%
-% 1) QPSK + BCH(255,131) at Eb/N0 = 5.5 dB:
-%    - Theory Pw = 1.326e-4, Theory BER = 1.013e-5.
-%    - Collecting 100 failed codewords requires ~100 / 1.326e-4 ≈ 7.54e5
-%      codewords (so maxWords = 1.0e6 collects ~100 word errors in ~5-7 min),
-%      confirming the 4.09 dB coding gain (5.50 dB vs. 9.59 dB uncoded).
-%
-% 2) 16-QAM + BCH(255,131) at Eb/N0 = 9.0 dB:
-%    - At 9.0 dB, raw 3-term 16-QAM coded BER is p = 2.665e-2, giving
-%      theory Pw = 7.11e-5 and theory BER = 5.41e-6 (bracketing BER = 1e-5
-%      at 8.88 dB alongside the 8.5 dB point at 6.25e-5).
-% =========================================================================
-
 EbInfo = 1;
 Ebc = (131 / 255) * EbInfo;
 wordsPerBatch = 4000;   % Multiple of 4 (4000 * 255 = 1,020,000 coded bits)
 
 configs = {
     'qpsk',  5.5, 1.0e6;
-    'qam16', 9.0, 1.5e6
+    'qam16', 9.0, 2.0e6
 };
 
 for k = 1:2
