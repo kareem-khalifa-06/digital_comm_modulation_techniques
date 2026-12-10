@@ -8,18 +8,20 @@ tic
 %
 % Sweep range & cap justification:
 %   - BPSK swept over 0:2:16 dB (cap = 3e7 data bits). At 14 dB, BPSK FS Soft
-%     MRC BER ≈ 1.48e-5 (~6.8e6 data bits for 100 errors, well within cap);
-%     at 16 dB, BER ≈ 1.63e-6 (~6.1e7 data bits for 100 errors), so 16 dB hits
-%     the 3e7 data-bit cap (~49 errors) and is truncated/flagged accordingly.
+%     MRC BER ≈ 1.67e-5 (~6.0e6 data bits for 100 errors, well within cap);
+%     at 16 dB, BER ≈ 2.23e-6 (~4.5e7 data bits for 100 errors), so 16 dB hits
+%     the 3e7 data-bit cap (~80 errors) and is plotted as a hollow marker.
 %   - 16-QAM swept over 0:2:20 dB (cap = 3e7 data bits), where hard-decision
 %     FS repetition has diversity order 3 (BER ~ 1/gamma^3) and reaches >= 100
-%     errors up through 20 dB (~3.5e-5, needing ~2.9e6 data bits).
+%     errors up through 20 dB.
 %
-% 1) Eb/N0 where coded freq-selective soft BPSK crosses uncoded Rayleigh BPSK:
-%    - At 0 dB: uncoded ≈ 0.1464, coded FS soft ≈ 0.1726 (coded is worse due to
-%      the Eb/5 split and non-coherent combining threshold losses).
-%    - At 2 dB: uncoded ≈ 0.1085, coded FS soft ≈ 0.1021 (coded already wins!).
-%    - Exact numerical crossover sits at Eb/N0 ≈ 1.65 dB (~1.6–1.7 dB).
+% 1) Crossover against uncoded Rayleigh BPSK:
+%    - Coded FS soft MRC has NO crossover above 0 dB—it already beats uncoded
+%      Rayleigh BPSK at 0 dB (9.33e-2 vs. 1.46e-1) because coherent MRC
+%      combines all 5 copies without hard-decision quantization loss.
+%    - Coded FS hard majority crosses uncoded Rayleigh near ~2 dB (1.086e-1 vs.
+%      1.085e-1), sitting slightly above uncoded at 0 dB due to the Eb/5 split
+%      and hard-slicing loss at very low per-copy SNR.
 %
 % 2) Coded flat soft BPSK vs. uncoded flat BPSK, and flat hard majority:
 %    - Coded flat soft MRC overlays the uncoded Rayleigh curve EXACTLY across
@@ -29,15 +31,15 @@ tic
 %      while hard slicing discards soft amplitude information.
 %
 % 3) Lowest BPSK curve at 14 dB and improvement factor over uncoded:
-%    - Frequency-selective soft MRC is lowest by far: BER ≈ 1.48e-5 vs.
-%      uncoded Rayleigh BER ≈ 9.67e-3 — an improvement factor of ~650x (~28 dB
-%      vertical reduction, or >15 dB horizontal SNR gain at 1e-4!).
+%    - Frequency-selective soft MRC is lowest by far: theory BER ≈ 1.67e-5 vs.
+%      uncoded Rayleigh BER ≈ 9.67e-3 — an improvement factor of ~578x, with
+%      slope approaching diversity order 5 (falling ~5.6-5.7x per 2 dB over
+%      10-14 dB toward the asymptotic 10x per 2 dB slope).
 %
 % 4) 16-QAM hard-decision repetition in freq-selective fading at 20 dB:
-%    - At 20 dB (gamma = 100, gamma_c = 20), per-copy 16-QAM BER is
-%      p_bar ≈ (3/8)*(1 - sqrt(8 / 9)) ≈ 0.0214 (~2.1e-2).
-%    - Majority-of-5 error probability B(p_bar) ≈ 10 * p_bar^3 ≈ 10 * (0.0214)^3
-%      ≈ 9.8e-5, which is ~47x BETTER than uncoded 16-QAM at 20 dB (~4.64e-3)!
+%    - At 20 dB (gamma = 100, gamma_c = 20), exact 3-term per-copy 16-QAM BER is
+%      p_bar ≈ 2.15e-2, giving homogeneous B(p_bar) ≈ 9.55e-5 (and simulated
+%      BER ≈ 1.31e-4, ~36x better than uncoded 16-QAM at 20 dB ≈ 4.78e-3).
 % =========================================================================
 
 N = 256;
@@ -61,6 +63,8 @@ bpsk_flat_soft = nan(1, nPtsB);
 bpsk_flat_hard = nan(1, nPtsB);
 bpsk_fs_hard   = nan(1, nPtsB);
 bpsk_fs_soft   = nan(1, nPtsB);
+bpsk_fs_soft_cap = nan(1, nPtsB);
+bpsk_fs_soft_cap_errs = zeros(1, nPtsB);
 
 fprintf('=== BPSK Coded Sweeps (0:2:16 dB, Cap = %.1e data bits) ===\n', maxDataBits);
 fprintf('Eb/N0 | Flat Soft   | Flat Hard   | FS Hard     | FS Soft MRC | Notes\n');
@@ -82,10 +86,7 @@ for k = 1:nPtsB
         [rx_faded, Hmat] = ofdm_flat_channel(tx, N, L);
         rx = add_awgn(rx_faded, EbInfo, EbNo_dB);
         
-        % Equalize & extract soft/hard metrics
         [rxHardInterl, Z] = ofdm_rx_eq(rx, Hmat, 'bpsk', Ebc, N, L);
-        
-        % Soft MRC metric: abs(Hmat).^2 .* real(Z) == real(conj(Hmat).*Y)
         softInterl = (abs(Hmat(:)).^2 .* real(Z(:))).';
         
         decSoft = rep_decode(deinterleave(softInterl, Rb, Cb), 'soft', 'blockwise', 'bpsk');
@@ -113,7 +114,7 @@ for k = 1:nPtsB
         
         Z = Y ./ Hmat;
         hardInterl = demap_symbols(Z(:).', 'bpsk', Ebc);
-        softInterl = real(conj(Hmat(:)) .* Y(:)).';   % Exact MRC metric
+        softInterl = real(conj(Hmat(:)) .* Y(:)).';
         
         decFSH = rep_decode(deinterleave(hardInterl, Rb, Cb), 'hard', 'blockwise', 'bpsk');
         decFSS = rep_decode(deinterleave(softInterl, Rb, Cb), 'soft', 'blockwise', 'bpsk');
@@ -127,18 +128,22 @@ for k = 1:nPtsB
     if nErrFSS >= 100
         bpsk_fs_soft(k) = nErrFSS / nDataTotFS;
     else
-        bpsk_fs_soft(k) = NaN;   % Truncate unreliable <100-error point per spec
+        bpsk_fs_soft(k) = NaN;
+        bpsk_fs_soft_cap(k) = nErrFSS / nDataTotFS;
+        bpsk_fs_soft_cap_errs(k) = nErrFSS;
         noteStr = sprintf('Cap reached for FS Soft (%d errs in %.1e bits)', nErrFSS, nDataTotFS);
     end
     
     fprintf(' %4.1f | %.4e  | %.4e  | %.4e  | %.4e  | %s\n', ...
-            EbNo_dB, bpsk_flat_soft(k), bpsk_flat_hard(k), bpsk_fs_hard(k), bpsk_fs_soft(k), noteStr);
+            EbNo_dB, bpsk_flat_soft(k), bpsk_flat_hard(k), bpsk_fs_hard(k), ...
+            max(bpsk_fs_soft(k), bpsk_fs_soft_cap(k), 'omitnan'), noteStr);
 end
 fprintf('\n');
 
 results.bpsk = struct('snr', snrBpsk, 'flat_soft', bpsk_flat_soft, ...
                       'flat_hard', bpsk_flat_hard, 'fs_hard', bpsk_fs_hard, ...
-                      'fs_soft', bpsk_fs_soft);
+                      'fs_soft', bpsk_fs_soft, 'fs_soft_cap', bpsk_fs_soft_cap, ...
+                      'fs_soft_cap_errs', bpsk_fs_soft_cap_errs);
 save('results_p3.mat', 'results');
 
 % =========================================================================
@@ -237,10 +242,19 @@ semilogy(snrFineB, thB_fs_hard, '-', 'Color', colors(3, :), 'LineWidth', 1.5);
 semilogy(snrBpsk, bpsk_fs_soft, 'd', 'Color', colors(4, :), 'MarkerFaceColor', colors(4, :), 'LineWidth', 1.5, 'MarkerSize', 7);
 semilogy(snrFineB, thB_fs_soft, '-', 'Color', colors(4, :), 'LineWidth', 1.5);
 
+capIdx = find(~isnan(bpsk_fs_soft_cap));
+for ci = capIdx
+    semilogy(snrBpsk(ci), bpsk_fs_soft_cap(ci), 'd', 'Color', colors(4, :), ...
+             'MarkerFaceColor', 'none', 'LineWidth', 1.5, 'MarkerSize', 8);
+    text(snrBpsk(ci) - 0.35, bpsk_fs_soft_cap(ci), ...
+         sprintf('%d errors', bpsk_fs_soft_cap_errs(ci)), ...
+         'Color', colors(4, :), 'FontSize', 9, 'HorizontalAlignment', 'right');
+end
+
 semilogy(snrFineB, thB_awgn, 'k--', 'LineWidth', 1.5);
 
 grid on;
-ylim([1e-5 1]);
+ylim([1e-6 1]);
 xlim([0 16]);
 xlabel('E_b/N_0 (dB) [Information Bit]');
 ylabel('Bit Error Rate (BER)');
@@ -249,12 +263,15 @@ legend('Flat Soft MRC (Sim)', 'Uncoded / Flat Soft Theory', ...
        'Flat Hard Majority (Sim)', 'Flat Hard Theory', ...
        'Freq-Sel Hard Majority (Sim)', 'Freq-Sel Hard Theory', ...
        'Freq-Sel Soft MRC (Sim)', 'Freq-Sel Soft MRC Theory', ...
-       'BPSK AWGN Theory (Ref)', 'Location', 'southwest');
+       'Freq-Sel Soft (80 errors)', 'BPSK AWGN Theory (Ref)', ...
+       'Location', 'southwest');
 
 snrFineQ = 0:0.2:20;
 gFineQ = 10.^(snrFineQ / 10);
 [~, thQ_flat_hard, thQ_fs_hard, ~] = p3_theory_coded(snrFineQ, 'qam16');
-thQ_uncoded = (3/8) * (1 - sqrt((0.4 * gFineQ) ./ (1 + 0.4 * gFineQ)));
+thQ_uncoded = 0.5 * ( 0.75 * (1 - sqrt((0.4 * gFineQ) ./ (1 + 0.4 * gFineQ))) ...
+                    + 0.50 * (1 - sqrt((3.6 * gFineQ) ./ (1 + 3.6 * gFineQ))) ...
+                    - 0.25 * (1 - sqrt((10.0 * gFineQ) ./ (1 + 10.0 * gFineQ))) );
 
 figure(2);
 semilogy(snrFineQ, thQ_uncoded, 'k-', 'LineWidth', 1.5); hold on;
@@ -269,9 +286,9 @@ xlim([0 20]);
 xlabel('E_b/N_0 (dB) [Information Bit]');
 ylabel('Bit Error Rate (BER)');
 title('OFDM 16-QAM with Rate-1/5 Repetition Coding (Hard Majority, T3.9)');
-legend('Uncoded 16-QAM Rayleigh Approx', ...
-       'Flat Hard Majority (Sim)', 'Flat Hard Approx', ...
-       'Freq-Sel Hard Majority (Sim)', 'Freq-Sel Hard Approx', ...
+legend('Uncoded 16-QAM 3-Term Theory', ...
+       'Flat Hard Majority (Sim)', 'Flat Hard Indep-Copy Approx', ...
+       'Freq-Sel Hard Majority (Sim)', 'Freq-Sel Hard Indep-Copy Approx', ...
        'Location', 'southwest');
 
 toc

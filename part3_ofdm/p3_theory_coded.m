@@ -8,9 +8,7 @@ function [ber_flat_soft, ber_flat_hard, ber_fs_hard, ber_fs_soft] = p3_theory_co
 %       p(x) = (3/4)*Q(u) + (1/2)*Q(3u) - (1/4)*Q(5u) with u = sqrt(0.8*x*gc),
 %       which properly saturates at 0.5 as x -> 0 (unlike the 1-term high-SNR
 %       approximation which saturates at 0.375). For FS hard majority, B(p_bar)
-%       treats all 5 copies as having equal average raw BER p_bar; heterogeneous
-%       sign/magnitude bit-class placement slightly raises simulated BER above
-%       homogeneous B(p_bar) due to convexity of B(p).
+%       treats all 5 copies as having equal average raw BER p_bar.
 
 if nargin < 2 || isempty(scheme)
     scheme = 'bpsk';
