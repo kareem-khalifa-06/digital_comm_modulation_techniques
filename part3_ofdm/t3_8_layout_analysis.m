@@ -36,18 +36,18 @@ addpath(fullfile(fileparts(mfilename('fullpath')), '..', 'common'));
 % =========================================================================
 
 configs = {
-    'BPSK (51 -> 256)',    51,  1, 16, 16, 1;
+    'BPSK (51 -> 256)',     51,  1, 16, 16, 1;
     '16-QAM (204 -> 1024)', 204, 4, 32, 32, 4
 };
 
 layouts = {'bitwise', 'blockwise'};
 
 for c = 1:size(configs, 1)
-    label   = configs{c, 1};
-    nData   = configs{c, 2};
-    nPad    = configs{c, 3};
-    R       = configs{c, 4};
-    C       = configs{c, 5};
+    label      = configs{c, 1};
+    nData      = configs{c, 2};
+    nPad       = configs{c, 3};
+    R          = configs{c, 4};
+    C          = configs{c, 5};
     bitsPerSub = configs{c, 6};
     
     fprintf('=== %s (R = %d, C = %d, bits/subcarrier = %d) ===\n', ...
@@ -71,9 +71,7 @@ for c = 1:size(configs, 1)
         for d = 1:nData
             outPos = find(interleavedIdx == d);
             subIdx = ceil(outPos / bitsPerSub);
-            % Minimum pairwise subcarrier distance among the 5 copies
-            pairDists = pdist(subIdx.');
-            minDists(d) = min(pairDists);
+            minDists(d) = min(diff(sort(subIdx)));
         end
         
         fracGe8 = mean(minDists >= 8);
